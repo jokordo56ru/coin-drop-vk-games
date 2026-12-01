@@ -1797,7 +1797,7 @@ $('nextBtn').onclick=nextLevel;
 $('muteBtn').onclick=toggleMute;
 $('musBtn').onclick=toggleMusic;
 $('langBtn').onclick=toggleLang;
-$('menuBtn').onclick=()=>{ document.getElementById('menu').classList.remove('hide'); };
+$('menuBtn').onclick=()=>{ pauseAudio(); document.getElementById('menu').classList.remove('hide'); };
 $('mStart').onclick=()=>{ document.getElementById('menu').classList.add('hide');
   tutorialActive=!tutorialCompleted; renderTutorial();
   try{ const a=ac(); if(a) a.resume(); if (musicOn) musStart(); }catch(e){} };
@@ -1881,7 +1881,10 @@ function loop(now){
   const dt=Math.min(.033,(now-last)/1000); last=now;
   try{
     const menuHidden=document.getElementById('menu').classList.contains('hide');
-    const activePlay=menuHidden && !adPaused && !pagePaused;
+    const activePlay=menuHidden && curView==='game' && !adPaused && !pagePaused &&
+      !document.getElementById('overlay').classList.contains('show') &&
+      !document.getElementById('packModal').classList.contains('show') &&
+      !document.getElementById('nodeModal').classList.contains('show');
     if(activePlay){
       fullscreenElapsed+=dt;
       if(fullscreenElapsed>=120){
@@ -1899,7 +1902,7 @@ function loop(now){
         }
       }
     }
-    if(!adPaused && !pagePaused) step(S.won?dt*.3:dt);
+    if(activePlay) step(S.won?dt*.3:dt);
     if (curView==='game') draw(dt);
     updateTutorial();
     ui();
