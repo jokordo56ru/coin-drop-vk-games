@@ -311,7 +311,25 @@
   #nmBuy.off { background:linear-gradient(180deg,#7d8ba3,#5a6880); border-color:#33415e; color:#dfe8f5; text-shadow:0 1px 0 #33415e; }
   #nmClose { margin-top:10px; background:none; border:none; color:#9fb0d8; font-family:inherit; font-size:11px; cursor:pointer; }
 
-  /* ===== MAIN MENU ===== */
+  /* ===== FIRST-RUN TUTORIAL ===== */
+#tutorialHint { display:none; position:fixed; z-index:25; left:50%; top:43%; transform:translate(-50%,-50%);
+  width:min(430px,92vw); padding:14px 16px; text-align:center; color:#fff;
+  background:linear-gradient(180deg,rgba(58,79,125,.98),rgba(26,36,64,.98));
+  border:3px solid #ffd94a; border-radius:16px; box-shadow:0 8px 28px rgba(0,0,0,.7),0 0 18px rgba(255,217,74,.25);
+  pointer-events:none; }
+#tutorialHint.show { display:block; }
+#tutorialTitle { color:#ffd94a; font-size:12px; letter-spacing:1px; margin-bottom:7px; text-shadow:0 2px 0 #000; }
+#tutorialText { font-size:13px; line-height:1.45; color:#fff; text-shadow:0 1px 2px #000; }
+#tutorialDone { display:none; margin-top:11px; padding:8px 14px; border:2px solid #145014; border-radius:10px;
+  background:linear-gradient(180deg,#7ce87c,#3fbf3f); color:#fff; font: bold 12px 'Courier New',monospace;
+  box-shadow:0 3px 0 #145014; cursor:pointer; pointer-events:auto; }
+.tutorialTarget { position:relative; z-index:2; outline:4px solid #ffd94a !important; outline-offset:3px;
+  box-shadow:0 0 0 7px rgba(255,217,74,.18),0 0 22px rgba(255,217,74,.75) !important;
+  animation:tutorialPulse 1s ease-in-out infinite alternate; }
+@keyframes tutorialPulse { from{filter:brightness(1)} to{filter:brightness(1.35)} }
+@media (prefers-reduced-motion:reduce){ .tutorialTarget{animation:none;} }
+
+/* ===== MAIN MENU ===== */
   #menu { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:30;
     background:radial-gradient(circle at 50% 20%, #2b3c63, #131c30 75%); }
   #menu.hide { display:none; }
@@ -451,6 +469,11 @@ window.addEventListener('error', function(e){
   <button id="pmClose">OK</button>
 </div></div>
 <div id="pmFlash"></div>
+<div id="tutorialHint" aria-live="polite">
+  <div id="tutorialTitle"></div>
+  <div id="tutorialText"></div>
+  <button id="tutorialDone" type="button"></button>
+</div>
 
 <div id="menu"><div id="menuPanel">
   <h1>COIN DROP</h1>
@@ -467,8 +490,9 @@ window.addEventListener('error', function(e){
 /* ================= VK GAMES SDK ================= */
 let SDK=null, sdkReady=false, adPaused=false, pagePaused=document.hidden;
 let fullscreenElapsed=0, fullscreenRequesting=false, fullscreenRetryDelay=0, sdkInitFailed=false;
-const CLOUD_SAVE_KEY='coindrop_v2';
+const CLOUD_SAVE_KEY='coindrop_vk_v1';
 let vkSaveDirty=false, vkSaveWriting=false, vkLastSaveAt=0;
+let tutorialActive=false, tutorialCompleted=false, tutorialStage=0;
 function pauseAudio(){
   musStop();
   try{ if(AC && AC.state==='running') AC.suspend(); }catch(e){}
@@ -628,6 +652,15 @@ const STR = {
  menu_lang:{en:'🌐 LANGUAGE: ENGLISH',ru:'🌐 ЯЗЫК: РУССКИЙ'},
  menu_reset:{en:'⟲ RESET PROGRESS',ru:'⟲ СБРОС ПРОГРЕССА'},
  reset_confirm:{en:'Reset all progress?',ru:'Сбросить весь прогресс?'},
+ tutorial_step:{en:'STEP {n} OF 4',ru:'ШАГ {n} ИЗ 4'},
+ tutorial_title:{en:'YOUR FIRST COIN DROP',ru:'ПЕРВЫЙ ЗАПУСК COIN DROP'},
+ tutorial_1:{en:'Press ADD COIN to drop your first coin into the arena.',ru:'Нажми «МОНЕТА+», чтобы добавить первую монету на арену.'},
+ tutorial_2:{en:'Watch the coin bounce off the platforms. Each paid bounce earns money and fills the level goal.',ru:'Наблюдай за отскоками монеты от платформ: каждый оплачиваемый отскок приносит деньги и заполняет шкалу цели.'},
+ tutorial_3:{en:'Buy a second coin. Two coins of the same value can be merged.',ru:'Купи вторую монету. Две монеты одинакового номинала можно объединить.'},
+ tutorial_4:{en:'Press MERGE to combine the pair into a more valuable coin.',ru:'Нажми «СЛИЯНИЕ», чтобы объединить пару в монету большего номинала.'},
+ tutorial_complete_title:{en:'YOU ARE READY!',ru:'ТЫ ГОТОВ К ИГРЕ!'},
+ tutorial_finish:{en:'Reach the level goal, improve your platforms and grow your coin setup. Good luck!',ru:'Заполняй шкалу цели, улучшай платформы и развивай свою монетную установку. Удачи!'},
+ tutorial_done:{en:'GOT IT — LET’S PLAY',ru:'ПОНЯТНО — ИГРАЕМ'},
 };
 const L = (k,v) => { let s=STR[k][LANG]; if (v) for (const q in v) s=s.replace('{'+q+'}', v[q]); return s; };
 function applyLang(){
@@ -640,6 +673,7 @@ function applyLang(){
   document.getElementById('mReset').textContent = L('menu_reset');
   if (sdkReady) updateRwButtons();
   renderPackShop(); renderSealed(); renderCollection();
+  renderTutorial();
 }
 
 /* ================= КОНФИГ ================= */
@@ -1724,6 +1758,36 @@ function ui(){
     $('overlay').classList.add('show'); sWin(); updateTree(); save();
   }
 }
+function renderTutorial(){
+  const hint=$('tutorialHint');
+  if(!hint) return;
+  hint.classList.toggle('show',tutorialActive);
+  ['bCoin','bMerge','bPad'].forEach(id=>$(id).classList.remove('tutorialTarget'));
+  if(!tutorialActive) return;
+  if(tutorialStage>=4){
+    $('tutorialTitle').textContent=L('tutorial_complete_title');
+    $('tutorialText').textContent=L('tutorial_finish');
+    $('tutorialDone').textContent=L('tutorial_done');
+    $('tutorialDone').style.display='inline-block';
+    return;
+  }
+  $('tutorialTitle').textContent=L('tutorial_title')+' • '+L('tutorial_step',{n:tutorialStage+1});
+  $('tutorialText').textContent=L('tutorial_'+(tutorialStage+1));
+  $('tutorialDone').style.display='none';
+  const target=tutorialStage===0||tutorialStage===2?'bCoin':tutorialStage===3?'bMerge':null;
+  if(target) $(target).classList.add('tutorialTarget');
+}
+function updateTutorial(){
+  if(!tutorialActive) return;
+  let next=tutorialStage;
+  if(tutorialStage===0 && S.cb>=1) next=1;
+  else if(tutorialStage===1 && S.earned>0) next=2;
+  else if(tutorialStage===2 && S.cb>=2) next=3;
+  else if(tutorialStage===3 && S.mb>=1) next=4;
+  if(next!==tutorialStage){ tutorialStage=next; renderTutorial(); save(); }
+}
+function finishTutorial(){ tutorialCompleted=true; tutorialActive=false; renderTutorial(); save(); }
+$('tutorialDone').onclick=finishTutorial;
 function toggleLang(){ LANG = LANG==='en' ? 'ru' : 'en'; applyLang(); save(); }
 function toggleMute(){ muted=!muted; $('muteBtn').textContent=muted?'🔇':''; applyLang(); save(); }
 $('bCoin').onclick=buyCoin; $('bPad').onclick=buyPad; $('bMerge').onclick=buyMerge; $('bTube').onclick=buyTube;
@@ -1735,24 +1799,29 @@ $('musBtn').onclick=toggleMusic;
 $('langBtn').onclick=toggleLang;
 $('menuBtn').onclick=()=>{ document.getElementById('menu').classList.remove('hide'); };
 $('mStart').onclick=()=>{ document.getElementById('menu').classList.add('hide');
+  tutorialActive=!tutorialCompleted; renderTutorial();
   try{ const a=ac(); if(a) a.resume(); if (musicOn) musStart(); }catch(e){} };
 $('mSound').onclick=toggleMute;
 $('mMusic').onclick=toggleMusic;
 $('mLang').onclick=toggleLang;
-$('mReset').onclick=()=>{ if(confirm(L('reset_confirm'))){ localStorage.removeItem('coindrop_v2');
+$('mReset').onclick=()=>{ if(confirm(L('reset_confirm'))){ localStorage.removeItem(CLOUD_SAVE_KEY);
   RED=0; BLUE=0; OWNED=new Set(); CARD_OWN={}; PACK_INV={common:0,rare:0,epic:0,legend:0};
-  refreshStats(); S=freshLevelState(1); updateTree(); renderCollection(); renderSealed(); save(); } };
+  tutorialCompleted=false; tutorialStage=0; tutorialActive=false;
+  refreshStats(); S=freshLevelState(1); updateTree(); renderCollection(); renderSealed(); renderTutorial(); save(); flushCloudSave(); } };
 
 /* ================= СЕЙВ ================= */
 function buildSaveData(){ return {
   level:S.level, wallet:S.wallet, earned:S.earned, cb:S.cb, pb:S.pb, mb:S.mb, muted, music:musicOn, lang:LANG,
   tube:S.tube, tubeT:Math.round(S.tubeT*10)/10, buffX2:Math.round(S.buffX2), sale:S.sale, turbo:S.turbo,
   red:RED, blue:BLUE, owned:[...OWNED], cards:CARD_OWN, packs:PACK_INV,
+  tutorialCompleted, tutorialStage,
   coins:S.coins.map(c=>[Math.round(c.x),Math.round(c.y),Math.round(c.vx),Math.round(c.vy),c.tier]) }; }
 function readLocalSaveData(){ try{ const raw=localStorage.getItem(CLOUD_SAVE_KEY); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
 function restoreSaveData(d){ try{
   if(!d || !Number.isFinite(Number(d.level)) || Number(d.level)<1 || !Number.isFinite(Number(d.wallet))) return false;
   RED=Number(d.red)||0; BLUE=Number(d.blue)||0; LANG=d.lang==='en'?'en':'ru'; musicOn=d.music!==false;
+  tutorialCompleted=d.tutorialCompleted===true || (d.tutorialCompleted===undefined && (Number(d.level)>1 || Number(d.cb)>0 || Number(d.earned)>0));
+  tutorialStage=Math.max(0,Math.min(4,Math.floor(Number(d.tutorialStage)||0)));
   OWNED=new Set(Array.isArray(d.owned)?d.owned:[]); CARD_OWN=d.cards&&typeof d.cards==='object'?d.cards:{};
   PACK_INV=Object.assign({common:0,rare:0,epic:0,legend:0}, d.packs&&typeof d.packs==='object'?d.packs:{});
   refreshStats();
@@ -1832,6 +1901,7 @@ function loop(now){
     }
     if(!adPaused && !pagePaused) step(S.won?dt*.3:dt);
     if (curView==='game') draw(dt);
+    updateTutorial();
     ui();
   }catch(e){}
   requestAnimationFrame(loop);
