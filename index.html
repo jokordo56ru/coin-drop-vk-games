@@ -639,6 +639,11 @@
   .mbtn.small{padding:11px 8px;font-size:10.5px;letter-spacing:.04em;margin:0;}
   .mbtn.danger{color:var(--ruby);background:transparent;border:1px solid rgba(255,90,110,.35);}
   .menu-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px;}
+  .menu-bonus{
+    margin:0 0 8px;color:#CFEFFF;background:rgba(108,196,255,.08);
+    border:1px solid rgba(108,196,255,.35);box-shadow:0 0 18px rgba(108,196,255,.08);
+  }
+  .menu-bonus svg{width:16px;height:16px;color:#6CC4FF;}
   .menu-foot{font-size:9px;font-weight:700;letter-spacing:.08em;color:rgba(154,168,199,.65);margin-top:10px;}
   #menuClose{
     position:absolute;top:10px;right:10px;width:32px;height:32px;display:none;
@@ -692,6 +697,11 @@
   }
   .rwbtn:active{transform:translateY(1px);}
   .rwbtn:disabled{opacity:.45;cursor:default;}
+  .rw-status{
+    min-height:14px;margin:9px 0 0;text-align:center;
+    font-size:9.5px;font-weight:800;letter-spacing:.04em;color:var(--muted);
+  }
+  .rw-status.on{color:#6CC4FF;}
   .sheet-note{font-size:9.5px;font-weight:700;color:var(--muted);margin:12px 0 0;text-align:center;}
   .set-row{
     display:flex;align-items:center;justify-content:space-between;width:100%;
@@ -986,6 +996,10 @@
     </div>
 
     <button class="mbtn main" id="mStart">ИГРАТЬ</button>
+    <button class="mbtn ghost small menu-bonus" id="menuBonus">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 9l8 13 8-13-8-7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 9h16M12 2 8.5 9l3.5 13L15.5 9 12 2Z" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".7"/></svg>
+      <span data-i18n="menu_bonus">БОНУС +10</span>
+    </button>
     <div class="menu-row">
       <button class="mbtn ghost small" id="menuHelp">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.7.3-.9.8-.9 1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg>
@@ -996,7 +1010,7 @@
         <span data-i18n="menu_settings">Настройки</span>
       </button>
     </div>
-    <div class="menu-foot">COIN DROP · v5.4</div>
+    <div class="menu-foot">COIN DROP · v5.5</div>
   </div>
 </div>
 
@@ -1014,7 +1028,9 @@
     <div id="rwRow" class="bonus-list">
       <button class="rwbtn" id="rwX2" disabled></button>
       <button class="rwbtn" id="rwCash" disabled></button>
+      <button class="rwbtn" id="rwMagnet" disabled></button>
     </div>
+    <p id="rwStatus" class="rw-status"></p>
     <p class="sheet-note" data-i18n="bonus_note">Реклама показывается через VK.</p>
   </div>
 </div>
@@ -1095,6 +1111,7 @@ window.addEventListener('error', function(e){
 </script>
 <script>
 'use strict';
+const TEST_ADS = ['localhost','127.0.0.1'].includes(location.hostname) && /[?&]testads=1/.test(location.search);
 
 /* ================= VK GAMES SDK ================= */
 let SDK=null, sdkReady=false, adPaused=false, pagePaused=document.hidden;
@@ -1197,23 +1214,28 @@ async function showFullscreenAd(){
   finally{ resumeAfterAd(); }
 }
 async function showRewardedAd(onReward){
+  if(TEST_ADS){
+    await new Promise(r=>setTimeout(r,450));
+    onReward(); save(); return true;
+  }
   if(!sdkReady || !SDK){
     console.warn('VK rewarded ad unavailable: SDK not ready');
-    return false;
+    showToast(L('rw_unavailable')); return false;
   }
   try{
     const check=await vkSend('VKWebAppCheckNativeAds',{ad_format:'reward'});
-    if(check && check.result===false){ console.warn('VK rewarded ad is not available'); return false; }
+    if(check && check.result===false){
+      console.warn('VK rewarded ad is not available');
+      showToast(L('rw_no_fill')); return false;
+    }
     pauseForAd();
     const r=await vkSend('VKWebAppShowNativeAds',{ad_format:'reward'});
     if(r && r.result===true){
-      onReward();
-      save();
-      return true;
+      onReward(); save(); return true;
     }
     console.warn('VK rewarded ad was not completed:',r);
-    return false;
-  }catch(e){ console.warn('VK rewarded ad failed:',e); return false; }
+    showToast(L('rw_not_completed')); return false;
+  }catch(e){ console.warn('VK rewarded ad failed:',e); showToast(L('rw_not_completed')); return false; }
   finally{ resumeAfterAd(); }
 }
 
@@ -1241,10 +1263,16 @@ const STR = {
  music_on:{en:'Music on',ru:'Музыка включена'},
  music_off:{en:'Music off',ru:'Музыка выключена'},
  help_step4_t:{en:'Magnet and gold',ru:'Магнит и золото'},
- help_step4:{en:'Use the magnet to pull coins, and hit a golden coin to start a gold rush.',ru:'Используй магнит, чтобы притягивать монеты, и попади золотой монетой в платформу — начнётся золотая лихорадка.'},
+ help_step4:{en:'Use the magnet to pull coins, and hit a golden coin to start a gold rush. Magnet charges can also be earned by watching an ad.',ru:'Используй магнит, чтобы притягивать монеты, и попади золотой монетой в платформу — начнётся золотая лихорадка. Заряды магнита можно получить за рекламу.'},
  milestone_hit:{en:'GOAL {p}%',ru:'ЦЕЛЬ {p}%'},
  rw_loading:{en:'LOADING ADS…',ru:'ЗАГРУЗКА РЕКЛАМЫ…'},
  rw_unavailable:{en:'ADS UNAVAILABLE',ru:'РЕКЛАМА НЕДОСТУПНА'},
+ rw_magnet:{en:'+1 MAGNET CHARGE',ru:'+1 ЗАРЯД МАГНИТА'},
+ magnet_full:{en:'MAGNET IS FULL',ru:'МАГНИТ ЗАПОЛНЕН'},
+ magnet_ad_done:{en:'Magnet charge received',ru:'Заряд магнита получен'},
+ magnet_ad_hint:{en:'Watch an ad to get a magnet charge',ru:'Посмотри рекламу, чтобы получить заряд магнита'},
+ rw_no_fill:{en:'No ad available right now',ru:'Реклама сейчас недоступна'},
+ rw_not_completed:{en:'Ad not completed — try again',ru:'Реклама не завершена — попробуйте ещё раз'},
  bonus_x2_done:{en:'×2 income activated!',ru:'×2 доход активен!'},
  bonus_cash_done:{en:'+10 blue crystals',ru:'+10 синих кристаллов'},
  bonus_kicker:{en:'VK ADS',ru:'РЕКЛАМА VK'},
@@ -1270,6 +1298,7 @@ const STR = {
  menu_level:{en:'LEVEL',ru:'УРОВЕНЬ'},
  menu_help:{en:'How to play',ru:'Как играть'},
  menu_settings:{en:'Settings',ru:'Настройки'},
+ menu_bonus:{en:'BONUS +10',ru:'БОНУС +10'},
  boot_text:{en:'LOADING COINS…',ru:'ЗАГРУЖАЕМ МОНЕТЫ…'},
  goal:{en:'LEVEL GOAL',ru:'ЦЕЛЬ УРОВНЯ'},
  cap_pad:{en:'PAD',ru:'ПЛАТФ.'},
@@ -1758,9 +1787,9 @@ function updateMagnetUI(){
 function useMagnet(){
   if(!S || S.won) return;
   if(S.magnetT>0) return;
-  if(S.magnetCharges<=0){ showToast(L('magnet_empty')); return; }
+  if(S.magnetCharges<=0){ openBonus(); showToast(L('magnet_ad_hint')); return; }
   S.magnetCharges--; S.magnetT=5;
-  sMagnet(); updateMagnetUI(); showToast(L('magnet_on')); save();
+  sMagnet(); updateMagnetUI(); updateRwButtons(); showToast(L('magnet_on')); save();
 }
 function buyNode(id){ const sk=SKILL_BY_ID[id];
   if (!sk || OWNED.has(id)) return;
@@ -1772,13 +1801,21 @@ function nextLevel(){ S=freshLevelState(S.level+1); particles=[]; floats=[]; fla
   document.getElementById('overlay').classList.remove('show'); sWin(); save(); }
 
 /* ================= REWARDED КНОПКИ ================= */
+function openBonus(){ updateRwButtons(); openSheet('bonusSheet'); }
 function updateRwButtons(){
-  const x2=$('rwX2'), cash=$('rwCash'), bb=$('bonusBtn');
-  const supported=!!(sdkReady && SDK && typeof SDK.send==='function');
-  x2.disabled=!supported; cash.disabled=!supported;
-  const state=supported?'':(sdkInitFailed?L('rw_unavailable'):L('rw_loading'));
-  x2.textContent=supported?L('rw_x2'):state;
-  cash.textContent=supported?L('rw_cash'):state;
+  const x2=$('rwX2'), cash=$('rwCash'), mag=$('rwMagnet'), bb=$('bonusBtn'), st=$('rwStatus');
+  const supported=TEST_ADS || !!(sdkReady && SDK && typeof SDK.send==='function');
+  const charges=S&&S.magnetCharges||0;
+  if(x2){ x2.textContent=L('rw_x2'); x2.disabled=!supported; }
+  if(cash){ cash.textContent=L('rw_cash'); cash.disabled=!supported; }
+  if(mag){
+    mag.textContent=charges>=3?L('magnet_full'):L('rw_magnet');
+    mag.disabled=!supported||charges>=3;
+  }
+  if(st){
+    st.textContent=supported?'':(sdkInitFailed?L('rw_unavailable'):L('rw_loading'));
+    st.classList.toggle('on',!supported&&!sdkInitFailed);
+  }
   if(bb){ bb.classList.toggle('off',!supported); bb.disabled=!supported; }
 }
 document.getElementById('rwX2').onclick=()=>{
@@ -1793,6 +1830,13 @@ document.getElementById('rwCash').onclick=()=>{
     BLUE+=10;
     floats.push({x:270,y:300,t:0,col:'#6cc4ff',txt:'+10',gem:'blue'});
     updateTree(); closeSheet('bonusSheet'); showToast(L('bonus_cash_done')); save();
+  });
+};
+document.getElementById('rwMagnet').onclick=()=>{
+  if(!S || S.magnetCharges>=3) return;
+  showRewardedAd(()=>{
+    S.magnetCharges=Math.min(3,S.magnetCharges+1);
+    updateMagnetUI(); updateRwButtons(); closeSheet('bonusSheet'); showToast(L('magnet_ad_done')); save();
   });
 };
 
@@ -2565,7 +2609,8 @@ $('menuSettings').onclick=()=>openSheet('settingsSheet');
 $('menuHelp').onclick=()=>openSheet('helpSheet');
 $('settingsClose').onclick=()=>closeSheet('settingsSheet');
 $('helpClose').onclick=()=>closeSheet('helpSheet');
-$('bonusBtn').onclick=()=>{ if(sdkReady&&SDK) openSheet('bonusSheet'); else showToast(L('rw_unavailable')); };
+$('bonusBtn').onclick=openBonus;
+$('menuBonus').onclick=openBonus;
 $('bonusClose').onclick=()=>closeSheet('bonusSheet');
 $('tutorialSkip').onclick=finishTutorial;
 document.querySelectorAll('.sheet').forEach(sh=>sh.addEventListener('click',e=>{ if(e.target===sh) sh.classList.remove('show'); }));
