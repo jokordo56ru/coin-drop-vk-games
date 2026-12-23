@@ -161,8 +161,24 @@
   .view{flex:1;display:none;flex-direction:column;min-width:0;}
   .view.active{display:flex;}
   .view.scroll{overflow-y:auto;padding:10px 10px 18px;gap:9px;}
-  #cvWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;}
-  canvas{display:block;}
+  #cvWrap{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;}
+  #magnetBtn{
+    position:absolute;right:12px;top:12px;z-index:6;width:46px;height:46px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;padding:0;
+    background:radial-gradient(circle at 35% 30%,#173A52,#0B1626 72%);
+    border:1px solid rgba(108,196,255,.55);color:#9FD8FF;cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);transition:transform .12s,box-shadow .2s,opacity .2s;
+  }
+  #magnetBtn svg{width:22px;height:22px;}
+  #magnetBtn b{
+    position:absolute;right:-3px;bottom:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;
+    background:#FFC93C;color:#201200;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;
+    border:1px solid #7A4C0C;font-family:inherit;
+  }
+  #magnetBtn.active{color:#FFE9A8;border-color:#FFD866;box-shadow:0 0 0 3px rgba(255,216,102,.22),0 0 24px rgba(255,216,102,.55);}
+  #magnetBtn.empty{opacity:.55;}
+  #magnetBtn:active{transform:scale(.94);}
+  canvas{display:block;touch-action:none;}
   .panelTitle{
     font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;
     text-align:center;color:var(--gold);padding:10px 0 7px;text-shadow:0 1px 0 #000;
@@ -833,7 +849,15 @@
 
   <div id="main">
     <div class="view active" id="viewGame">
-      <div id="cvWrap"><canvas id="cv"></canvas></div>
+      <div id="cvWrap"><canvas id="cv"></canvas>
+        <button id="magnetBtn" type="button" aria-label="Магнит" title="Магнит">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 4v6a7 7 0 0 0 14 0V4h-4v6a3 3 0 0 1-6 0V4H5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M5 4h4M15 4h4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <b id="magnetN">2</b>
+        </button>
+      </div>
       <div id="shop">
         <div class="card" id="cCoin">
           <div class="cap" data-i18n="cap_coin">МОНЕТА</div>
@@ -1034,6 +1058,10 @@
       <div class="help-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8" stroke="currentColor" stroke-width="2"/></svg></div>
       <div><b data-i18n="help_step3_t">Объединяй номиналы</b><p data-i18n="help_step3">Две одинаковые монеты сливаются в более ценную. Развивай платформы и трубу.</p></div>
     </div>
+    <div class="help-step">
+      <div class="help-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v6a7 7 0 0 0 14 0V4h-4v6a3 3 0 0 1-6 0V4H5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 4h4M15 4h4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div>
+      <div><b data-i18n="help_step4_t">Магнит и золото</b><p data-i18n="help_step4">Используй магнит, чтобы притягивать монеты, и попади золотой монетой в платформу — начнётся золотая лихорадка.</p></div>
+    </div>
   </div>
 </div>
 
@@ -1051,11 +1079,18 @@
 
 <script>
 window.addEventListener('error', function(e){
-  var d=document.getElementById('errBox');
-  if(!d){ d=document.createElement('div'); d.id='errBox';
-    d.style.cssText='position:fixed;left:4px;top:4px;z-index:9999;background:#000;color:#ff5566;font:11px monospace;padding:6px;max-width:96vw;white-space:pre-wrap;pointer-events:none';
-    document.body.appendChild(d); }
-  d.textContent='JS ERROR: '+(e.message||'?')+' line '+(e.lineno||'?');
+  // Ошибки загрузки ресурсов (скрипты, картинки, шрифты) не показываем в интерфейсе:
+  // они не ломают игру, а плашка в углу мешает игроку.
+  if (e && e.target && e.target !== window) return;
+  if (!e || !e.message) return;
+  console.warn('JS error:', e.message, e.filename, e.lineno);
+  if (location.hash === '#debug'){
+    var d=document.getElementById('errBox');
+    if(!d){ d=document.createElement('div'); d.id='errBox';
+      d.style.cssText='position:fixed;left:4px;top:4px;z-index:9999;background:#000;color:#ff5566;font:11px monospace;padding:6px;max-width:96vw;white-space:pre-wrap;pointer-events:none';
+      document.body.appendChild(d); }
+    d.textContent='JS ERROR: '+(e.message||'?')+' line '+(e.lineno||'?');
+  }
 }, true);
 </script>
 <script>
@@ -1197,6 +1232,16 @@ const STR = {
  per_sec:{en:'/ sec',ru:'/ с'},
  auto_next:{en:'AUTO',ru:'АВТО'},
  blue_crystals:{en:'blue crystals',ru:'синих кристаллов'},
+ magnet_on:{en:'MAGNET: drag across the board for 5s',ru:'МАГНИТ: веди пальцем по доске 5с'},
+ magnet_empty:{en:'MAGNET CHARGING…',ru:'МАГНИТ ЗАРЯЖАЕТСЯ…'},
+ gold_rush:{en:'GOLD RUSH!',ru:'ЗОЛОТАЯ ЛИХОРАДКА!'},
+ gold_rush_chip:{en:'GOLD ×3 {s}s',ru:'ЗОЛОТО ×3 {s}с'},
+ resonance:{en:'RESONANCE!',ru:'РЕЗОНАНС!'},
+ resonance_chip:{en:'RESONANCE ×1.5 {s}s',ru:'РЕЗОНАНС ×1.5 {s}с'},
+ music_on:{en:'Music on',ru:'Музыка включена'},
+ music_off:{en:'Music off',ru:'Музыка выключена'},
+ help_step4_t:{en:'Magnet and gold',ru:'Магнит и золото'},
+ help_step4:{en:'Use the magnet to pull coins, and hit a golden coin to start a gold rush.',ru:'Используй магнит, чтобы притягивать монеты, и попади золотой монетой в платформу — начнётся золотая лихорадка.'},
  milestone_hit:{en:'GOAL {p}%',ru:'ЦЕЛЬ {p}%'},
  rw_loading:{en:'LOADING ADS…',ru:'ЗАГРУЗКА РЕКЛАМЫ…'},
  rw_unavailable:{en:'ADS UNAVAILABLE',ru:'РЕКЛАМА НЕДОСТУПНА'},
@@ -1439,7 +1484,7 @@ function calcStats(){
     padStart:0, padPay:1, padLen:1, padCd:0.15, wallPay:0, combo:false,
     tubeStart:0, tubeTimeMult:1, tubeTierCh:0, tubeGift:0, overflowCash:0, tubeMaster:0,
     startCash:0, growthRed:{coin:0,pad:0,merge:0,tube:0}, growthAll:0, priceMult:1, redBonus:0, blueBonus:0,
-    mergeCostMult:1, mergeHits:0, mergeTierCh:0, mergeRefund:0, critCh:0, blueLuck:0, bailCoins:1, incMult:1, coinPay:1 };
+    mergeCostMult:1, mergeHits:0, mergeTierCh:0, mergeRefund:0, critCh:0, blueLuck:0, bailCoins:1, incMult:1, coinPay:1, goldCh:.06 };
   for (const id of OWNED) SKILL_BY_ID[id].fx(s);
   for (const id in CARD_OWN){ const c=CARD_BY_ID[id]; if (c) c.fx(s, cardLevel(CARD_OWN[id])); }
   return s;
@@ -1519,7 +1564,8 @@ let dust=[];
 for (let i=0;i<26;i++) dust.push({x:Math.random()*900,y:Math.random()*H,s:.6+Math.random()*1.7,v:7+Math.random()*15,ph:Math.random()*6});
 function freshLevelState(level){ CFG=levelCfg(level); padGlow=[];
   return { level, wallet:START_WALLET+ST.startCash, earned:0, cb:0, pb:0, mb:0,
-           coins:[], won:false, tube:0, tubeT:0, buffX2:0, milestones:0, sale:false, turbo:false, comboN:0, comboT:0 }; }
+           coins:[], won:false, tube:0, tubeT:0, buffX2:0, milestones:0, sale:false, turbo:false, comboN:0, comboT:0,
+           magnetCharges:2, magnetT:0, magnetCd:30, goldRush:0, resonance:0, goldSeen:false }; }
 const maxCoins = () => MAX_COINS_BASE + ST.maxCoinsAdd;
 const priceMult = () => ST.priceMult * (S.sale?0.5:1);
 const cost = k => Math.floor(COST[k][0]*Math.pow(Math.max(1.05,COST[k][1]-ST.growthRed[k]-ST.growthAll), S[{coin:'cb',pad:'pb',merge:'mb'}[k]]) * priceMult());
@@ -1546,7 +1592,7 @@ function insideVessel(x,y){
 const tubeSpawn = () => ({ x:270+(Math.random()*12-6), y:CFG.ceilY+26, vx:Math.random()*80-40, vy:60 });
 
 /* ================= ФИЗИКА ================= */
-function spawnCoin(tier=1){ const p=tubeSpawn(); S.coins.push({ ...p, tier, cd:{}, st:0, wt:0, sq:0, spin:Math.random()*6, trail:[] }); }
+function spawnCoin(tier=1, golden=false){ const p=tubeSpawn(); S.coins.push({ ...p, tier, golden:!!golden, cd:{}, st:0, wt:0, sq:0, spin:Math.random()*6, trail:[] }); }
 function collideSeg(c, seg, rest){
   const [ax,ay,bx,by]=seg, dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
   let t=L2?((c.x-ax)*dx+(c.y-ay)*dy)/L2:0; t=Math.max(0,Math.min(1,t));
@@ -1569,10 +1615,17 @@ function payHit(c, base, isPad, padIdx){
     comboMult = 1 + Math.min(S.comboN,10)*0.05;
   }
   const crit = isPad && Math.random()<ST.critCh;
-  let inc = base*ST.coinPay*incBaseMult()*comboMult*(crit?10:1);
+  const rush = S.goldRush>0?3:1, res = S.resonance>0?1.5:1;
+  let inc = base*ST.coinPay*incBaseMult()*comboMult*(crit?10:1)*rush*res;
   if (isPad) inc = inc*ST.padPay + ST.flatHit;
   S.wallet+=inc; S.earned+=inc;
   c.sq=1;
+  if (isPad && c.golden){
+    c.golden=false; S.goldRush=Math.max(S.goldRush||0,8);
+    floats.push({x:c.x,y:c.y-36,t:0,col:'#FFD866',txt:L('gold_rush')});
+    particles.push({x:c.x,y:c.y,vx:0,vy:0,t:0,col:'#FFD866',ring:true,r:12});
+    shake=Math.max(shake,8); flash=Math.max(flash,.5); sGold();
+  }
   if (isPad && padIdx!==undefined) padGlow[padIdx]=now;
   floats.push({x:c.x,y:c.y-18,t:0,col:crit?'#ff5566':'#7dff8a',txt:(crit?L('crit')+' +$':'+$')+fmt(inc)});
   for (let k=0;k<6;k++) particles.push({x:c.x,y:c.y,vx:Math.random()*240-120,vy:-Math.random()*200,t:0,col:crit?'#ff5566':'#ffcc33',r:2+Math.random()*2});
@@ -1597,6 +1650,19 @@ function step(dt){
     }
   }
   if (S.buffX2>0 && !S.won) S.buffX2=Math.max(0,S.buffX2-dt);
+  if (S.magnetT>0) S.magnetT=Math.max(0,S.magnetT-dt);
+  if (S.goldRush>0) S.goldRush=Math.max(0,S.goldRush-dt);
+  if (S.resonance>0) S.resonance=Math.max(0,S.resonance-dt);
+  if (S.magnetCharges<3){
+    S.magnetCd=Math.max(0,S.magnetCd-dt);
+    if (S.magnetCd<=0){ S.magnetCharges++; S.magnetCd=30; }
+  }
+  if (S.magnetT>0 && pointer.inside){
+    for (const c of S.coins){
+      const dx=pointer.x-c.x, dy=pointer.y-c.y, d=Math.hypot(dx,dy);
+      if (d<200 && d>1){ const f=1900*(1-d/200); c.vx+=dx/d*f*dt; c.vy+=dy/d*f*dt; }
+    }
+  }
   const sub=4, h=dt/sub;
   for (let s=0;s<sub;s++){
     for (const c of S.coins){
@@ -1652,7 +1718,9 @@ function step(dt){
 function buyCoin(){ const p=cost('coin'); if (S.won||S.wallet<p||S.coins.length>=maxCoins()) return;
   S.wallet-=p; S.cb++;
   let n=1; if (Math.random()<ST.coinDouble) n++;
-  for (let k=0;k<n && S.coins.length<maxCoins();k++) spawnCoin(Math.random()<ST.coinTierCh?2:1);
+  const golden=Math.random()<ST.goldCh || (!S.goldSeen && !tutorialActive);
+  if (golden) S.goldSeen=true;
+  for (let k=0;k<n && S.coins.length<maxCoins();k++) spawnCoin(Math.random()<ST.coinTierCh?2:1, golden&&k===0);
   sBuy(); save(); }
 function buyPad(){ const p=cost('pad'); if (S.won||S.wallet<p||1+S.pb+ST.padStart>=CFG.pads.length) return;
   S.wallet-=p; S.pb++; sBuy(); save(); }
@@ -1668,9 +1736,12 @@ function buyMerge(){ const p=mergePrice(); if (S.won||S.wallet<p) return;
   const sp = safe ? {x:mx,y:my} : tubeSpawn();
   let tier=a.tier+1; if (Math.random()<ST.mergeTierCh) tier++;
   const nc={ x:sp.x, y:sp.y, vx:safe?(a.vx+b.vx)/2:(Math.random()*80-40),
-    vy:safe?Math.min((a.vy+b.vy)/2,-150):60, tier, cd:{}, st:0, wt:0, sq:0, spin:0, trail:[] };
+    vy:safe?Math.min((a.vy+b.vy)/2,-150):60, tier, golden:!!(a.golden||b.golden), cd:{}, st:0, wt:0, sq:0, spin:0, trail:[] };
   S.coins=S.coins.filter((_,k)=>k!==i&&k!==j); S.coins.push(nc);
+  S.resonance=Math.max(S.resonance||0,4);
   particles.push({x:nc.x,y:nc.y,vx:0,vy:0,t:0,col:tierColor(tier),ring:true,r:6});
+  particles.push({x:nc.x,y:nc.y,vx:0,vy:0,t:0,col:'#7dff8a',ring:true,r:11});
+  floats.push({x:nc.x,y:nc.y-34,t:0,col:'#7dff8a',txt:L('resonance')});
   shake=Math.max(shake,4);
   if (ST.mergeHits>0){ const g=tierInc(tier)*ST.mergeHits*ST.coinPay*incBaseMult(); S.wallet+=g; S.earned+=g;
     floats.push({x:nc.x,y:nc.y-20,t:0,col:'#7dff8a',txt:'+$'+fmt(g)}); }
@@ -1678,6 +1749,19 @@ function buyMerge(){ const p=mergePrice(); if (S.won||S.wallet<p) return;
   sMerge(); save(); }
 function buyTube(){ const p=tubeCost(); if (S.won||S.tube>=TUBE.max||S.wallet<p) return;
   S.wallet-=p; S.tube++; sBuy(); save(); }
+function updateMagnetUI(){
+  const b=$('magnetBtn'), n=$('magnetN'); if(!b) return;
+  b.classList.toggle('active', S.magnetT>0);
+  b.classList.toggle('empty', S.magnetCharges<=0);
+  if(n) n.textContent=S.magnetCharges;
+}
+function useMagnet(){
+  if(!S || S.won) return;
+  if(S.magnetT>0) return;
+  if(S.magnetCharges<=0){ showToast(L('magnet_empty')); return; }
+  S.magnetCharges--; S.magnetT=5;
+  sMagnet(); updateMagnetUI(); showToast(L('magnet_on')); save();
+}
 function buyNode(id){ const sk=SKILL_BY_ID[id];
   if (!sk || OWNED.has(id)) return;
   if (sk.req && !OWNED.has(sk.req)) return;
@@ -1963,7 +2047,9 @@ const sHit=t=>{ const n=performance.now(); if (n-lastHitS<60) return; lastHitS=n
 const sBuy=()=>{ tone(520,.08); tone(700,.09,'square',.1,.07); };
 const sMerge=()=>{ tone(400,.09); tone(600,.09,'square',.1,.08); tone(900,.12,'square',.1,.16); };
 const sWin=()=>{ [523,659,784,1046].forEach((f,i)=>tone(f,.16,'square',.12,i*.12)); };
-const M_BPM=96;
+const sMagnet=()=>{ [880,1174,1568].forEach((f,i)=>tone(f,.12,'sine',.07,i*.06)); };
+const sGold=()=>{ [1046,1318,1568,2093].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.08)); };
+const M_BPM=100;
 const CHORDS=[
  {pad:[220,261.63,329.63], bass:110, arp:[220,261.63,329.63,440]},
  {pad:[174.61,220,261.63], bass:87.31, arp:[174.61,220,261.63,349.23]},
@@ -1994,6 +2080,15 @@ function mnoise(t,vol){ const a=ac(); if(!a||!noiseBuf) return;
   const f=a.createBiquadFilter(); f.type='highpass'; f.frequency.value=6000;
   const g=a.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0008,t+.05);
   s.connect(f); f.connect(g); g.connect(musGain); s.start(t); s.stop(t+.09); }
+function mcoin(t,f=1568,vol=.014){ const a=ac(); if(!a) return;
+  const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=f;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0008,t+.22);
+  o.connect(g); g.connect(musGain); if(musDelay) g.connect(musDelay); o.start(t); o.stop(t+.25); }
+function mshaker(t,vol=.005){ const a=ac(); if(!a||!noiseBuf) return;
+  const s=a.createBufferSource(); s.buffer=noiseBuf;
+  const f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=4200; f.Q.value=.9;
+  const g=a.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0008,t+.04);
+  s.connect(f); f.connect(g); g.connect(musGain); s.start(t); s.stop(t+.06); }
 function mkick(t){ const a=ac(); if(!a) return;
   const o=a.createOscillator(), g=a.createGain();
   o.type='sine'; o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(45,t+.12);
@@ -2008,6 +2103,11 @@ function musSchedule(step,t){
   if (step%2===0){ const seq=[0,1,2,3,2,1]; mnote(ch.arp[seq[((step>>1)%6)]]*2, t, .15,'triangle',.026,true); }
   const m=MELMAP[step]; if (m) mnote(SCALE[m[0]], t, s16dur*m[1]*.9, 'square', .024, true);
   if (s16%4===2) mnoise(t,.016);
+  if (s16%2===1) mshaker(t,.005);
+  if (s16===0||s16===6||s16===8||s16===14) mcoin(t, s16===0?1568:2093, .012);
+  if (s16===0) mnote(ch.bass/2,t,s16dur*15.5,'sine',.022,false);
+  if (S && (S.goldRush>0||S.resonance>0) && step%2===0)
+    mnote(SCALE[(step>>1)%6]*2, t, .1, 'triangle', .018, true);
   if (s16===0||s16===8) mkick(t);
 }
 function musTick(){ const a=ac(); if(!a) return; const s16dur=(60/M_BPM)/4;
@@ -2019,7 +2119,7 @@ function musStop(){ if (musTimer){ clearInterval(musTimer); musTimer=null; } }
 function toggleMusic(){ musicOn=!musicOn;
   if (musicOn) musStart(); else musStop();
   document.getElementById('musBtn').classList.toggle('off',!musicOn);
-  applyLang(); save(); }
+  applyLang(); save(); showToast(L(musicOn?'music_on':'music_off')); }
 document.addEventListener('pointerdown', ()=>{ try{ const a=ac(); if(a) a.resume(); if (musicOn) musStart(); }catch(e){} }, {once:true});
 
 /* ================= РЕНДЕР (адаптивная ширина) ================= */
@@ -2041,6 +2141,16 @@ function resize(){
   bgKey='';
 }
 addEventListener('resize', ()=>{ if(curView==='game') resize(); });
+const pointer={x:0,y:0,inside:false};
+function updatePointer(e){
+  const r=cv.getBoundingClientRect(); if(!r.width||!r.height) return;
+  pointer.x=(e.clientX-r.left)*(VIEW_W/r.width)-OFFX;
+  pointer.y=(e.clientY-r.top)*(720/r.height);
+  pointer.inside=true;
+}
+cv.addEventListener('pointermove',updatePointer,{passive:true});
+cv.addEventListener('pointerdown',updatePointer,{passive:true});
+cv.addEventListener('pointerleave',()=>{ pointer.inside=false; });
 const shade=(hex,k)=>{ const n=parseInt(hex.slice(1),16);
   return `rgb(${Math.min(255,(n>>16)*k|0)},${Math.min(255,(((n>>8)&255)*k)|0)},${Math.min(255,((n&255)*k)|0)})`; };
 const mixW=(hex,t)=>{ const n=parseInt(hex.slice(1),16);
@@ -2161,13 +2271,22 @@ function drawPad(g,p,pr){
   g.restore();
 }
 function drawCoin(c, now){
-  const col=tierColor(c.tier), r=tierR(c.tier);
+  const col=c.golden?'#FFD866':tierColor(c.tier), r=tierR(c.tier);
   const spin=c.spin||0, co=Math.cos(spin), si=Math.sin(spin);
   const fw=Math.max(Math.abs(co),0.14), T=r*0.45, front=co>=0;
   if (c.tier>=3){
     const gl=ctx.createRadialGradient(c.x,c.y,r*.4,c.x,c.y,r*2.1);
     gl.addColorStop(0, col+'55'); gl.addColorStop(1, col+'00');
     ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(c.x,c.y,r*2.1,0,7); ctx.fill();
+  }
+  if (c.golden){
+    const gl=ctx.createRadialGradient(c.x,c.y,r*.3,c.x,c.y,r*2.7);
+    gl.addColorStop(0,'rgba(255,216,102,.55)'); gl.addColorStop(1,'rgba(255,216,102,0)');
+    ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(c.x,c.y,r*2.7,0,7); ctx.fill();
+    for (let q=0;q<4;q++){
+      const a=now*3+q*1.57;
+      sparkle(ctx, c.x+Math.cos(a)*r*1.7, c.y+Math.sin(a)*r*1.25, 3.4, 'rgba(255,235,170,.95)');
+    }
   }
   if (c.tier>=4){
     for (let q=0;q<3;q++){
@@ -2271,6 +2390,19 @@ function draw(dt){
   }
   ctx.globalAlpha=1;
   for (const c of S.coins) drawCoin(c, now);
+  if (S.magnetT>0 && pointer.inside){
+    const pulse=1+Math.sin(now*9)*.08;
+    ctx.save();
+    ctx.globalAlpha=.22+.08*Math.sin(now*9);
+    ctx.strokeStyle='#6CC4FF'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,180*pulse,0,7); ctx.stroke();
+    ctx.globalAlpha=.07; ctx.fillStyle='#6CC4FF';
+    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,180*pulse,0,7); ctx.fill();
+    ctx.globalAlpha=.75; ctx.fillStyle='#CFEFFF';
+    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,6,0,7); ctx.fill();
+    ctx.restore();
+  }
+  if (S.goldRush>0){ ctx.fillStyle='rgba(255,201,60,.035)'; ctx.fillRect(-OFFX,0,VIEW_W,H); }
   particles=particles.filter(p=>(p.t+=dt)< (p.ring?.4:.5));
   for (const p of particles){
     if (p.ring){
@@ -2342,6 +2474,8 @@ function ui(){
   if (S.buffX2>0) buffs.push('×2 '+Math.ceil(S.buffX2)+'s');
   if (S.sale) buffs.push(L('sale'));
   if (S.turbo) buffs.push(L('turbo'));
+  if (S.goldRush>0) buffs.push(L('gold_rush_chip',{s:Math.ceil(S.goldRush)}));
+  if (S.resonance>0) buffs.push(L('resonance_chip',{s:Math.ceil(S.resonance)}));
   $('buffChips').textContent=buffs.join(' • ');
   if(!S.won){
     const pct=S.earned/CFG.goal;
@@ -2376,6 +2510,7 @@ function ui(){
     const tst=$('toast'); if(tst){ tst.classList.remove('show'); clearTimeout(toastTimer); }
     $('overlay').classList.add('show'); sWin(); updateTree(); save();
   }
+  updateMagnetUI();
 }
 function renderTutorial(){
   const hint=$('tutorialHint');
@@ -2413,6 +2548,7 @@ function toggleLang(){ LANG = LANG==='en' ? 'ru' : 'en'; applyLang(); save(); }
 function toggleMute(){ muted=!muted; $('muteBtn').classList.toggle('off',muted);
   $('muteBtn').setAttribute('aria-label', muted?L('sound_on'):L('sound_off')); applyLang(); save(); }
 $('bCoin').onclick=buyCoin; $('bPad').onclick=buyPad; $('bMerge').onclick=buyMerge; $('bTube').onclick=buyTube;
+$('magnetBtn').onclick=useMagnet;
 $('tabProg').onclick=()=>setView('prog'); $('tabGame').onclick=()=>setView('game');
 $('tabShop').onclick=()=>setView('shop'); $('tabOpen').onclick=()=>setView('open');
 $('nextBtn').onclick=nextLevel;
@@ -2448,6 +2584,7 @@ $('resetYes').onclick=()=>{ localStorage.removeItem(CLOUD_SAVE_KEY);
 function buildSaveData(){ return {
   level:S.level, wallet:S.wallet, earned:S.earned, cb:S.cb, pb:S.pb, mb:S.mb, muted, music:musicOn, lang:LANG,
   tube:S.tube, tubeT:Math.round(S.tubeT*10)/10, buffX2:Math.round(S.buffX2), milestones:S.milestones, sale:S.sale, turbo:S.turbo,
+  magnetCharges:S.magnetCharges, magnetT:Math.round(S.magnetT*10)/10, magnetCd:Math.round(S.magnetCd*10)/10, goldRush:Math.round(S.goldRush*10)/10, resonance:Math.round(S.resonance*10)/10, goldSeen:!!S.goldSeen,
   red:RED, blue:BLUE, owned:[...OWNED], cards:CARD_OWN, packs:PACK_INV,
   tutorialCompleted, tutorialStage,
   coins:S.coins.map(c=>[Math.round(c.x),Math.round(c.y),Math.round(c.vx),Math.round(c.vy),c.tier]) }; }
@@ -2462,7 +2599,8 @@ function restoreSaveData(d){ try{
   refreshStats();
   S={ level:Math.max(1,Math.floor(Number(d.level))), wallet:Math.max(0,Number(d.wallet)||0), earned:Math.max(0,Number(d.earned)||0),
       cb:Number(d.cb)||0, pb:Number(d.pb)||0, mb:Number(d.mb)||0, coins:[], won:false,
-      tube:Number(d.tube)||0, tubeT:Number(d.tubeT)||0, buffX2:Number(d.buffX2)||0, milestones:Number(d.milestones)||0, sale:!!d.sale, turbo:!!d.turbo, comboN:0, comboT:0 };
+      tube:Number(d.tube)||0, tubeT:Number(d.tubeT)||0, buffX2:Number(d.buffX2)||0, milestones:Number(d.milestones)||0, sale:!!d.sale, turbo:!!d.turbo, comboN:0, comboT:0,
+      magnetCharges:d.magnetCharges===undefined?2:Math.max(0,Math.min(3,Math.floor(Number(d.magnetCharges)||0))), magnetT:Number(d.magnetT)||0, magnetCd:d.magnetCd===undefined?30:Number(d.magnetCd)||0, goldRush:Number(d.goldRush)||0, resonance:Number(d.resonance)||0, goldSeen:!!d.goldSeen };
   CFG=levelCfg(S.level); padGlow=[]; muted=!!d.muted; $('muteBtn').classList.toggle('off',muted);
   (Array.isArray(d.coins)?d.coins:[]).forEach(c=>{ if(Array.isArray(c)&&c.length>=5) S.coins.push({x:Number(c[0])||270,y:Number(c[1])||CFG.ceilY+26,vx:Number(c[2])||0,vy:Number(c[3])||0,tier:Math.max(1,Math.floor(Number(c[4])||1)),cd:{},st:0,wt:0,sq:0,spin:Math.random()*6,trail:[]}); });
   return true;
