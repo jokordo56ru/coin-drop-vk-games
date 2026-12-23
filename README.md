@@ -1,22 +1,52 @@
 # COIN DROP — VK Games
 
-Отдельная VK-сборка игры COIN DROP. Игровая логика и баланс перенесены из репозитория `coin-drop-pikabu`; Pikabu-версия не изменяется.
+VK-сборка игры COIN DROP: «Монетная мастерская». Одиночная логическая игра с падающими монетами, объединением одинаковых номиналов, улучшением доски и коллекционными наборами.
 
-## VK integration
+Игровая логика, баланс и прогрессия перенесены из исходной версии без изменений. В этой сборке переработаны только оформление, интерфейс, онбординг и обратная связь.
 
-- VK Bridge is loaded by the VK build adapter.
-- Startup uses `VKWebAppInit`.
-- Progress is read/written through `VKWebAppStorageGet` and `VKWebAppStorageSet`, with localStorage as an offline fallback.
-- Rewarded video uses `VKWebAppCheckNativeAds` and `VKWebAppShowNativeAds` with `ad_format: "reward"`.
-- Interstitial ads use `VKWebAppShowNativeAds` with `ad_format: "interstitial"`, requested after 120 seconds of active gameplay and retried after a temporary failure.
-- Gameplay simulation and audio pause while an ad is displayed and resume afterward.
+## Запуск
 
-## Important
+Игра — статический сайт, без сборки и зависимостей:
 
-This is the initial VK port. It still requires a browser test inside the VK Games sandbox, including storage persistence and both ad formats. The VK app must have advertising enabled in the developer cabinet for real ad delivery.
+```bash
+python3 -m http.server 8000
+# открыть http://localhost:8000
+```
 
-Before moderation, also run a blind first-session test. The first screen currently opens the game menu; the onboarding should make the goal and the main loop (drop coins, earn from collisions, merge matching coins, improve the board) clear without author explanations.
+Для публикации в VK Games загрузите содержимое папки на хостинг VK и укажите `index.html` в качестве стартовой страницы. Реклама должна быть включена в настройках приложения.
 
-## Source
+## Файлы
 
-Original gameplay source: https://github.com/jokordo56ru/coin-drop-pikabu
+- `index.html` — весь игровой клиент: разметка, стили, логика.
+- `assets/vk-bridge.js` — локальная копия VK Bridge (21 КБ), с резервной загрузкой с CDN при недоступности. Локальная загрузка убирает зависимость от внешнего CDN и исправляет инициализацию SDK.
+- `assets/hero.webp` — ключевая заставка меню (117 КБ).
+- `assets/icon-1024.png` — иконка приложения 1024×1024 для кабинета VK.
+- `assets/cover-1600x900.jpg` — обложка для каталога VK (1600×900).
+- `assets/favicon-64.png` — иконка вкладки.
+- `assets/hero.png` — исходник заставки (не используется игрой, оставлен для каталога).
+
+## Что изменилось после отклонения
+
+Полностью переработана презентация, при этом механики и баланс не менялись:
+
+- новый визуальный стиль: «мастерская» с латунью, деревом и бирюзой; единая палитра, типографика и глубина;
+- уникальная ключевая заставка и иконка приложения вместо стандартных блоков;
+- полноценное меню с обложкой, прогрессом и понятным целевым действием;
+- встроенное обучение по шагам внутри игры, без внешних инструкций;
+- анимированная игровая доска, эффекты столкновений, частицы, всплывающие суммы и экипированные монеты;
+- читаемые карточки улучшений, магазин наборов и коллекция;
+- экран победы, итоги уровня, отметки прогресса и модальное окно сброса прогресса;
+- переключатели звука и музыки, пауза при сворачивании, сохранение в VK Storage;
+- адаптивная вёрстка для Android, MobWeb и Web: мобильная раскладка и центрированная колонка 1100 px на десктопе.
+
+Подробный чек-лист по пунктам правил и текст апелляции — в `MODERATION.md`.
+
+## Проверка перед отправкой
+
+1. Откройте игру в VK-клиенте на Android и в мобильном веб-браузере.
+2. Пройдите первый уровень с нуля: обучение, покупка монеты, объединение, победа.
+3. Проверьте сохранение после перезапуска и кнопку «Сбросить прогресс».
+4. Проверьте показ rewarded-видео и interstitial в кабинете (тестовая реклама), а также сохранение в VK Storage.
+5. Сверьте обложку, иконку и скриншоты с требованиями каталога VK.
+
+Исходная игровая логика: https://github.com/jokordo56ru/coin-drop-pikabu
