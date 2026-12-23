@@ -178,6 +178,24 @@
   #magnetBtn.active{color:#FFE9A8;border-color:#FFD866;box-shadow:0 0 0 3px rgba(255,216,102,.22),0 0 24px rgba(255,216,102,.55);}
   #magnetBtn.empty{opacity:.55;}
   #magnetBtn:active{transform:scale(.94);}
+  #comboChip{
+    position:absolute;left:50%;top:14px;z-index:5;transform:translate(-50%,-8px) scale(.9);
+    display:flex;align-items:baseline;gap:6px;padding:5px 12px;border-radius:999px;
+    background:linear-gradient(180deg,rgba(255,216,102,.22),rgba(255,176,32,.08));
+    border:1px solid rgba(255,216,102,.55);color:#FFE9A8;
+    opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;
+    box-shadow:0 0 20px rgba(255,201,60,.28),inset 0 1px 0 rgba(255,255,255,.18);
+    backdrop-filter:blur(4px);
+  }
+  #comboChip.show{opacity:1;transform:translate(-50%,0) scale(1);animation:comboPulse .32s ease;}
+  #comboChip b{font-size:18px;font-weight:900;text-shadow:0 0 10px rgba(255,216,102,.85);line-height:1;}
+  #comboChip span{font-size:8px;font-weight:800;letter-spacing:.12em;color:#FFD866;}
+  @keyframes comboPulse{0%{transform:translate(-50%,0) scale(1.4)}100%{transform:translate(-50%,0) scale(1)}}
+  @media (max-width:380px){
+    #comboChip{top:7px;padding:3px 9px;gap:4px;}
+    #comboChip b{font-size:15px;}
+    #comboChip span{font-size:7px;}
+  }
   canvas{display:block;touch-action:none;}
   .panelTitle{
     font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;
@@ -488,7 +506,7 @@
   .pack3d.shaking2{animation:ptrem2 .09s linear infinite;}
   .pack3d.boom{animation:pboom .4s ease-in forwards;}
   .cf{
-    position:absolute;width:8px;height:12px;top:-14px;border-radius:2px;z-index:3;
+    position:absolute;width:8px;height:12px;top:-14px;border-radius:2px;z-index:1;
     animation:cfFall var(--d) ease-in forwards;opacity:.95;
   }
   #pmCards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
@@ -508,6 +526,7 @@
   }
   #overlay.show{display:flex;}
   #winPanel{
+    position:relative;z-index:2;
     padding:24px 30px;text-align:center;border-radius:24px;
     background:linear-gradient(180deg,#1C2B49,#101A2E);
     border:1px solid var(--line-gold);
@@ -860,6 +879,7 @@
   <div id="main">
     <div class="view active" id="viewGame">
       <div id="cvWrap"><canvas id="cv"></canvas>
+        <div id="comboChip" aria-hidden="true"><b id="comboN">×2</b><span id="comboLbl">КОМБО</span></div>
         <button id="magnetBtn" type="button" aria-label="Магнит" title="Магнит">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 4v6a7 7 0 0 0 14 0V4h-4v6a3 3 0 0 1-6 0V4H5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
@@ -1010,7 +1030,7 @@
         <span data-i18n="menu_settings">Настройки</span>
       </button>
     </div>
-    <div class="menu-foot">COIN DROP · v5.5</div>
+    <div class="menu-foot">COIN DROP · v5.6</div>
   </div>
 </div>
 
@@ -1273,6 +1293,7 @@ const STR = {
  magnet_ad_hint:{en:'Watch an ad to get a magnet charge',ru:'Посмотри рекламу, чтобы получить заряд магнита'},
  rw_no_fill:{en:'No ad available right now',ru:'Реклама сейчас недоступна'},
  rw_not_completed:{en:'Ad not completed — try again',ru:'Реклама не завершена — попробуйте ещё раз'},
+ combo:{en:'COMBO',ru:'КОМБО'},
  bonus_x2_done:{en:'×2 income activated!',ru:'×2 доход активен!'},
  bonus_cash_done:{en:'+10 blue crystals',ru:'+10 синих кристаллов'},
  bonus_kicker:{en:'VK ADS',ru:'РЕКЛАМА VK'},
@@ -1378,6 +1399,7 @@ function applyLang(){
   document.getElementById('mLang').textContent = L('menu_lang');
   document.getElementById('mReset').textContent = L('menu_reset');
   const lb=document.getElementById('langBtn'); if(lb) lb.textContent=LANG.toUpperCase();
+  const cl=document.getElementById('comboLbl'); if(cl) cl.textContent=L('combo');
   if(document.getElementById('menuLvl')){
     document.getElementById('menuLvl').textContent=S?S.level:1;
     document.getElementById('menuRed').textContent=RED;
@@ -1588,7 +1610,7 @@ const rngFactory = seed => { let t=seed>>>0; return ()=>{ t+=0x6D2B79F5;
 let S=null, CFG=null, particles=[], floats=[], muted=false, musicOn=true;
 let RED=0, BLUE=0;
 let rateEMA=0, rateLast=0, rateEarned=0;
-let padGlow=[], shake=0, flash=0;
+let padGlow=[], shake=0, flash=0, goldEmberT=0;
 let dust=[];
 for (let i=0;i<26;i++) dust.push({x:Math.random()*900,y:Math.random()*H,s:.6+Math.random()*1.7,v:7+Math.random()*15,ph:Math.random()*6});
 function freshLevelState(level){ CFG=levelCfg(level); padGlow=[];
@@ -1654,11 +1676,15 @@ function payHit(c, base, isPad, padIdx){
     floats.push({x:c.x,y:c.y-36,t:0,col:'#FFD866',txt:L('gold_rush')});
     particles.push({x:c.x,y:c.y,vx:0,vy:0,t:0,col:'#FFD866',ring:true,r:12});
     shake=Math.max(shake,8); flash=Math.max(flash,.5); sGold();
+    try{ navigator.vibrate && navigator.vibrate(14); }catch(e){}
   }
   if (isPad && padIdx!==undefined) padGlow[padIdx]=now;
   floats.push({x:c.x,y:c.y-18,t:0,col:crit?'#ff5566':'#7dff8a',txt:(crit?L('crit')+' +$':'+$')+fmt(inc)});
   for (let k=0;k<6;k++) particles.push({x:c.x,y:c.y,vx:Math.random()*240-120,vy:-Math.random()*200,t:0,col:crit?'#ff5566':'#ffcc33',r:2+Math.random()*2});
-  if (crit){ particles.push({x:c.x,y:c.y,vx:0,vy:0,t:0,col:'#ff5566',ring:true,r:6}); shake=7; }
+  if (crit){ particles.push({x:c.x,y:c.y,vx:0,vy:0,t:0,col:'#ff5566',ring:true,r:6,life:.45}); shake=7; flash=Math.max(flash,.12);
+    try{ navigator.vibrate && navigator.vibrate(18); }catch(e){} }
+  if (S.comboN>=3) particles.push({x:c.x,y:c.y,vx:0,vy:0,t:0,col:'#FFD866',ring:true,r:9,life:.42});
+  for (let k=0;k<3;k++) particles.push({x:c.x+(Math.random()*12-6),y:c.y+5,vx:Math.random()*60-30,vy:-(20+Math.random()*40),t:0,col:'rgba(255,232,170,.55)',r:2+Math.random()*2,life:.7,ember:true,g:60});
   if (isPad && Math.random()<ST.blueLuck){ BLUE++; floats.push({x:c.x,y:c.y-34,t:0,col:'#6cc4ff',txt:'+1',gem:'blue'}); }
   sHit(c.tier);
 }
@@ -1673,7 +1699,7 @@ function step(dt){
         spawnCoin(Math.random()<ST.tubeTierCh?2:1);
         particles.push({x:270,y:CFG.ceilY+8,vx:0,vy:0,t:0,col:'#7dff8a',ring:true,r:4});
         if (ST.tubeGift>0){ const g=ST.tubeGift*incBaseMult(); S.wallet+=g; S.earned+=g; }
-        tone(620,.06,'triangle',.06); S.tubeT = 0;
+        sCoin(1,.035); S.tubeT = 0;
       } else if (ST.overflowCash>0){ const g=ST.overflowCash*incBaseMult(); S.wallet+=g; S.earned+=g; S.tubeT=0; }
       else S.tubeT = iv;
     }
@@ -1686,7 +1712,7 @@ function step(dt){
     S.magnetCd=Math.max(0,S.magnetCd-dt);
     if (S.magnetCd<=0){ S.magnetCharges++; S.magnetCd=30; }
   }
-  if (S.magnetT>0 && pointer.inside){
+  if (S.magnetT>0){
     for (const c of S.coins){
       const dx=pointer.x-c.x, dy=pointer.y-c.y, d=Math.hypot(dx,dy);
       if (d<200 && d>1){ const f=1900*(1-d/200); c.vx+=dx/d*f*dt; c.vy+=dy/d*f*dt; }
@@ -1750,6 +1776,7 @@ function buyCoin(){ const p=cost('coin'); if (S.won||S.wallet<p||S.coins.length>
   const golden=Math.random()<ST.goldCh || (!S.goldSeen && !tutorialActive);
   if (golden) S.goldSeen=true;
   for (let k=0;k<n && S.coins.length<maxCoins();k++) spawnCoin(Math.random()<ST.coinTierCh?2:1, golden&&k===0);
+  if (golden){ tone(1318,.1,'sine',.04); tone(1760,.12,'sine',.035,.07); }
   sBuy(); save(); }
 function buyPad(){ const p=cost('pad'); if (S.won||S.wallet<p||1+S.pb+ST.padStart>=CFG.pads.length) return;
   S.wallet-=p; S.pb++; sBuy(); save(); }
@@ -1771,7 +1798,7 @@ function buyMerge(){ const p=mergePrice(); if (S.won||S.wallet<p) return;
   particles.push({x:nc.x,y:nc.y,vx:0,vy:0,t:0,col:tierColor(tier),ring:true,r:6});
   particles.push({x:nc.x,y:nc.y,vx:0,vy:0,t:0,col:'#7dff8a',ring:true,r:11});
   floats.push({x:nc.x,y:nc.y-34,t:0,col:'#7dff8a',txt:L('resonance')});
-  shake=Math.max(shake,4);
+  shake=Math.max(shake,4); flash=Math.max(flash,.12);
   if (ST.mergeHits>0){ const g=tierInc(tier)*ST.mergeHits*ST.coinPay*incBaseMult(); S.wallet+=g; S.earned+=g;
     floats.push({x:nc.x,y:nc.y-20,t:0,col:'#7dff8a',txt:'+$'+fmt(g)}); }
   for (let k=0;k<14;k++) particles.push({x:nc.x,y:nc.y,vx:Math.random()*320-160,vy:Math.random()*-260,t:0,col:tierColor(tier),r:2+Math.random()*2});
@@ -1789,6 +1816,8 @@ function useMagnet(){
   if(S.magnetT>0) return;
   if(S.magnetCharges<=0){ openBonus(); showToast(L('magnet_ad_hint')); return; }
   S.magnetCharges--; S.magnetT=5;
+  if(!pointer.inside){ pointer.x=270; pointer.y=360; }
+  pointer.inside=true;
   sMagnet(); updateMagnetUI(); updateRwButtons(); showToast(L('magnet_on')); save();
 }
 function buyNode(id){ const sk=SKILL_BY_ID[id];
@@ -1822,21 +1851,21 @@ document.getElementById('rwX2').onclick=()=>{
   showRewardedAd(()=>{
     S.buffX2=Math.max(S.buffX2,0)+60;
     floats.push({x:270,y:300,t:0,col:'#ffd94a',txt:'×2 60s!'});
-    closeSheet('bonusSheet'); showToast(L('bonus_x2_done')); save();
+    sBuy(); closeSheet('bonusSheet'); showToast(L('bonus_x2_done')); save();
   });
 };
 document.getElementById('rwCash').onclick=()=>{
   showRewardedAd(()=>{
     BLUE+=10;
     floats.push({x:270,y:300,t:0,col:'#6cc4ff',txt:'+10',gem:'blue'});
-    updateTree(); closeSheet('bonusSheet'); showToast(L('bonus_cash_done')); save();
+    updateTree(); sGold(); closeSheet('bonusSheet'); showToast(L('bonus_cash_done')); save();
   });
 };
 document.getElementById('rwMagnet').onclick=()=>{
   if(!S || S.magnetCharges>=3) return;
   showRewardedAd(()=>{
     S.magnetCharges=Math.min(3,S.magnetCharges+1);
-    updateMagnetUI(); updateRwButtons(); closeSheet('bonusSheet'); showToast(L('magnet_ad_done')); save();
+    updateMagnetUI(); updateRwButtons(); sMagnet(); closeSheet('bonusSheet'); showToast(L('magnet_ad_done')); save();
   });
 };
 
@@ -2087,12 +2116,37 @@ function tone(f,d,type='square',v=.12,delay=0){ if (muted) return; const a=ac();
   const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
   g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d);
   o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+d); }
-const sHit=t=>{ const n=performance.now(); if (n-lastHitS<60) return; lastHitS=n; tone(280+t*70,.07,'square',.06); };
-const sBuy=()=>{ tone(520,.08); tone(700,.09,'square',.1,.07); };
-const sMerge=()=>{ tone(400,.09); tone(600,.09,'square',.1,.08); tone(900,.12,'square',.1,.16); };
-const sWin=()=>{ [523,659,784,1046].forEach((f,i)=>tone(f,.16,'square',.12,i*.12)); };
-const sMagnet=()=>{ [880,1174,1568].forEach((f,i)=>tone(f,.12,'sine',.07,i*.06)); };
-const sGold=()=>{ [1046,1318,1568,2093].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.08)); };
+function noiseBuffer(){ const a=ac(); if(!a) return null;
+  if(!noiseBuf){ noiseBuf=a.createBuffer(1, (a.sampleRate*0.15)|0, a.sampleRate);
+    const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  return noiseBuf; }
+function whoosh(dur=.2,f0=300,f1=2600,vol=.08){
+  if (muted) return; const a=ac(); if(!a) return; const b=noiseBuffer(); if(!b) return;
+  const t=a.currentTime+.01;
+  const src=a.createBufferSource(); src.buffer=b; src.loop=true;
+  const f=a.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.35;
+  f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
+  const g=a.createGain(); g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  src.connect(f); f.connect(g); g.connect(a.destination);
+  src.start(t); src.stop(t+dur+.03);
+}
+const sClick=()=>{ tone(760,.035,'sine',.025); };
+const sCoin=(t=1,v=.045)=>{ const f=680+t*58+Math.random()*70;
+  tone(f,.055,'triangle',v); tone(f*1.5,.045,'sine',v*.5,.012); tone(92,.065,'sine',v*.7); };
+const sHit=t=>{ const n=performance.now(); if (n-lastHitS<55) return; lastHitS=n;
+  const cb=Math.min(S&&S.comboN||0,8), f=650+t*52+cb*24+Math.random()*80;
+  tone(f,.05,'triangle',.04); tone(f*1.5,.04,'sine',.02,.012); tone(94,.06,'sine',.03); };
+const sBuy=()=>{ sCoin(2,.038); tone(520,.07,'triangle',.06); tone(700,.08,'triangle',.07,.06); };
+const sMerge=()=>{ whoosh(.24,260,2600,.08); tone(400,.09,'triangle',.08);
+  tone(600,.09,'triangle',.08,.08); tone(900,.12,'triangle',.09,.16); tone(1350,.14,'sine',.05,.24); };
+const sWin=()=>{ whoosh(.35,500,3200,.05); tone(130,.35,'sine',.07);
+  [523,659,784,1046].forEach((f,i)=>tone(f,.16,'triangle',.11,i*.12)); };
+const sMagnet=()=>{ whoosh(.28,180,1400,.05); tone(220,.25,'sine',.04);
+  [880,1174,1568].forEach((f,i)=>tone(f,.12,'sine',.06,i*.06)); };
+const sGold=()=>{ whoosh(.3,600,4200,.05); tone(130,.3,'sine',.08);
+  [1046,1318,1568,2093].forEach((f,i)=>tone(f,.14,'triangle',.09,i*.08)); };
 const M_BPM=100;
 const CHORDS=[
  {pad:[220,261.63,329.63], bass:110, arp:[220,261.63,329.63,440]},
@@ -2152,6 +2206,8 @@ function musSchedule(step,t){
   if (s16===0) mnote(ch.bass/2,t,s16dur*15.5,'sine',.022,false);
   if (S && (S.goldRush>0||S.resonance>0) && step%2===0)
     mnote(SCALE[(step>>1)%6]*2, t, .1, 'triangle', .018, true);
+  if (S && ST && ST.combo && S.comboN>=3 && (performance.now()/1000-(S.comboT||0)<1.1) && step%2===0)
+    mnote(SCALE[(step>>1)%6]*4, t, .1, 'square', .011, true);
   if (s16===0||s16===8) mkick(t);
 }
 function musTick(){ const a=ac(); if(!a) return; const s16dur=(60/M_BPM)/4;
@@ -2383,6 +2439,12 @@ function draw(dt){
   if (shake>0.3){ shake*=Math.pow(.0018,dt); ctx.translate((Math.random()*2-1)*shake,(Math.random()*2-1)*shake); }
   else shake=0;
   ctx.drawImage(bgLayer,0,0,VIEW_W,H);
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  const amb=ctx.createRadialGradient(VIEW_W*.5,300,40,VIEW_W*.5,360,VIEW_W*.62);
+  amb.addColorStop(0,`rgba(255,201,60,${.05+.014*Math.sin(now*.7)})`);
+  amb.addColorStop(.55,'rgba(255,201,60,.012)');
+  amb.addColorStop(1,'rgba(255,201,60,0)');
+  ctx.fillStyle=amb; ctx.fillRect(0,0,VIEW_W,H); ctx.restore();
   for (const d of dust){
     d.y-=d.v*dt; d.x+=Math.sin(now*.7+d.ph)*8*dt;
     if (d.y<-4){ d.y=H+4; d.x=Math.random()*VIEW_W; }
@@ -2393,6 +2455,11 @@ function draw(dt){
   }
   ctx.globalAlpha=1;
   ctx.translate(OFFX,0);
+  if (S.goldRush>0){
+    goldEmberT=(goldEmberT||0)+dt;
+    if (goldEmberT>.045){ goldEmberT=0;
+      particles.push({x:Math.random()*540,y:H+8,vx:Math.random()*40-20,vy:-(60+Math.random()*85),t:0,col:'#FFD866',r:1.4+Math.random()*2.2,life:2.8,ember:true,g:-8}); }
+  }
   pads().forEach((p,i)=>{
     const tgl=now-(padGlow[i]||-9);
     const pr=tgl<0.18 ? 1-tgl/0.18 : 0;
@@ -2425,38 +2492,66 @@ function draw(dt){
     rr(ctx,px+10,py+24,pw-20,8,4); ctx.fillStyle='#0a1120'; ctx.fill();
     if (prog>0.02){ rr(ctx,px+10,py+24,(pw-20)*prog,8,4); ctx.fillStyle='#58d058'; ctx.fill(); }
   }
+  ctx.save(); ctx.globalCompositeOperation='lighter';
   for (const c of S.coins){
-    const col=tierColor(c.tier);
+    if (c.trail.length<2) continue;
+    const col=c.golden?'#FFD866':tierColor(c.tier), r=tierR(c.tier);
+    ctx.strokeStyle=col; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.globalAlpha=.12; ctx.lineWidth=Math.max(2,r*.55);
+    ctx.beginPath(); ctx.moveTo(c.trail[0][0],c.trail[0][1]);
+    for (let i=1;i<c.trail.length;i++) ctx.lineTo(c.trail[i][0],c.trail[i][1]);
+    ctx.stroke();
+    ctx.globalAlpha=.28; ctx.lineWidth=Math.max(1,r*.18); ctx.stroke();
     for (let i=1;i<c.trail.length;i++){
-      ctx.globalAlpha=(i/c.trail.length)*.22; ctx.fillStyle=col;
-      ctx.beginPath(); ctx.arc(c.trail[i][0],c.trail[i][1],tierR(c.tier)*.5*(i/c.trail.length),0,7); ctx.fill();
+      ctx.globalAlpha=(i/c.trail.length)*.18; ctx.fillStyle=col;
+      ctx.beginPath(); ctx.arc(c.trail[i][0],c.trail[i][1],r*.45*(i/c.trail.length),0,7); ctx.fill();
     }
   }
-  ctx.globalAlpha=1;
+  ctx.restore(); ctx.globalAlpha=1;
   for (const c of S.coins) drawCoin(c, now);
-  if (S.magnetT>0 && pointer.inside){
+  if (S.magnetT>0){
     const pulse=1+Math.sin(now*9)*.08;
     ctx.save();
-    ctx.globalAlpha=.22+.08*Math.sin(now*9);
-    ctx.strokeStyle='#6CC4FF'; ctx.lineWidth=2.5;
-    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,180*pulse,0,7); ctx.stroke();
-    ctx.globalAlpha=.07; ctx.fillStyle='#6CC4FF';
+    const mg=ctx.createRadialGradient(pointer.x,pointer.y,30,pointer.x,pointer.y,180*pulse);
+    mg.addColorStop(0,'rgba(108,196,255,0)'); mg.addColorStop(.75,'rgba(108,196,255,.05)');
+    mg.addColorStop(1,'rgba(108,196,255,.22)');
+    ctx.globalAlpha=1; ctx.fillStyle=mg;
     ctx.beginPath(); ctx.arc(pointer.x,pointer.y,180*pulse,0,7); ctx.fill();
-    ctx.globalAlpha=.75; ctx.fillStyle='#CFEFFF';
-    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,6,0,7); ctx.fill();
+    ctx.save(); ctx.shadowColor='#6CC4FF'; ctx.shadowBlur=22;
+    ctx.globalAlpha=.85+.1*Math.sin(now*9); ctx.strokeStyle='#6CC4FF'; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,180*pulse,0,7); ctx.stroke();
+    ctx.globalAlpha=.7; ctx.strokeStyle='#CFEFFF'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,52+Math.sin(now*9)*5,0,7); ctx.stroke();
     ctx.restore();
+    ctx.translate(pointer.x,pointer.y); ctx.rotate(now*1.4);
+    for (let q=0;q<4;q++){
+      ctx.strokeStyle=`rgba(150,222,255,${.8-q*.14})`; ctx.lineWidth=4-q*.6;
+      ctx.beginPath(); ctx.arc(0,0,72+q*34+Math.sin(now*6+q)*6,q*1.57,q*1.57+1.05); ctx.stroke();
+    }
+    ctx.restore();
+    for (let q=0;q<6;q++){
+      const a=now*3+q*1.047;
+      ctx.globalAlpha=.95; ctx.fillStyle='#CFEFFF';
+      ctx.beginPath(); ctx.arc(pointer.x+Math.cos(a)*(112+q*11),pointer.y+Math.sin(a)*(112+q*11),3,0,7); ctx.fill();
+    }
+    ctx.globalAlpha=.95; ctx.fillStyle='#CFEFFF';
+    ctx.beginPath(); ctx.arc(pointer.x,pointer.y,7,0,7); ctx.fill();
+    ctx.globalAlpha=1;
   }
   if (S.goldRush>0){ ctx.fillStyle='rgba(255,201,60,.035)'; ctx.fillRect(-OFFX,0,VIEW_W,H); }
-  particles=particles.filter(p=>(p.t+=dt)< (p.ring?.4:.5));
+  if (S.resonance>0){ ctx.fillStyle=`rgba(80,255,180,${.018+.012*Math.sin(now*8)})`; ctx.fillRect(-OFFX,0,VIEW_W,H); }
+  particles=particles.filter(p=>(p.t+=dt)<(p.life||(p.ring?.4:.5)));
   for (const p of particles){
     if (p.ring){
-      ctx.globalAlpha=1-p.t/.4; ctx.strokeStyle=p.col; ctx.lineWidth=3;
+      ctx.globalAlpha=Math.max(0,1-p.t/(p.life||.4)); ctx.strokeStyle=p.col; ctx.lineWidth=3;
       ctx.beginPath(); ctx.arc(p.x,p.y,p.r+p.t*90,0,7); ctx.stroke();
     } else {
-      ctx.globalAlpha=1-p.t*2; ctx.shadowColor=p.col; ctx.shadowBlur=8; ctx.fillStyle=p.col;
+      const fade=p.ember?Math.min(1,(p.life-p.t)/.45):1-p.t*2;
+      ctx.globalAlpha=Math.max(0,fade); ctx.shadowColor=p.col; ctx.shadowBlur=p.ember?11:8; ctx.fillStyle=p.col;
       ctx.beginPath(); ctx.arc(p.x,p.y,p.r||2,0,7); ctx.fill(); ctx.shadowBlur=0;
     }
-    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=500*dt;
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=(p.g??500)*dt;
+    if (p.ember) p.x+=Math.sin(p.t*4+p.y*.02)*8*dt;
   }
   ctx.globalAlpha=1;
   floats=floats.filter(f=>(f.t+=dt)<.9);
@@ -2514,6 +2609,10 @@ function ui(){
     if(ds>0.25){ const d=S.earned-rateEarned; rateEMA=rateEMA*0.85+(d/ds)*0.15; rateLast=nowMs; rateEarned=S.earned; }
   } else { rateLast=nowMs; rateEarned=S.earned; }
   $('rateText').textContent = rateEMA>=1 ? '+'+fmt(rateEMA)+' '+L('per_sec') : '';
+  const comboHot=ST.combo && (nowMs/1000-(S.comboT||0)<1.1) && S.comboN>=2;
+  const comboEl=$('comboChip');
+  if (comboEl){ comboEl.classList.toggle('show',comboHot);
+    if (comboHot) $('comboN').textContent='×'+Math.min(S.comboN,99); }
   const buffs=[];
   if (S.buffX2>0) buffs.push('×2 '+Math.ceil(S.buffX2)+'s');
   if (S.sale) buffs.push(L('sale'));
@@ -2552,7 +2651,9 @@ function ui(){
     $('winTitle').textContent=L('win_title',{n:S.level});
     $('winText').innerHTML=L('win_earned',{x:fmt(S.earned)})+'<br>+'+rg+' '+GEM.red+' &nbsp; +'+(10+ST.blueBonus)+' '+GEM.blue;
     const tst=$('toast'); if(tst){ tst.classList.remove('show'); clearTimeout(toastTimer); }
-    $('overlay').classList.add('show'); sWin(); updateTree(); save();
+    $('overlay').classList.add('show'); sWin();
+    try{ confetti($('overlay'),['#FFD866','#FF6B7A','#4D9BFF','#35D6C0','#FFFFFF'],80); }catch(e){}
+    updateTree(); save();
   }
   updateMagnetUI();
 }
@@ -2593,6 +2694,9 @@ function toggleMute(){ muted=!muted; $('muteBtn').classList.toggle('off',muted);
   $('muteBtn').setAttribute('aria-label', muted?L('sound_on'):L('sound_off')); applyLang(); save(); }
 $('bCoin').onclick=buyCoin; $('bPad').onclick=buyPad; $('bMerge').onclick=buyMerge; $('bTube').onclick=buyTube;
 $('magnetBtn').onclick=useMagnet;
+document.querySelectorAll('.tab,.hbtn,.mbtn,.sheet-x,.zbtn,#magnetBtn').forEach(b=>{
+  b.addEventListener('pointerdown',()=>{ try{ sClick(); }catch(e){} });
+});
 $('tabProg').onclick=()=>setView('prog'); $('tabGame').onclick=()=>setView('game');
 $('tabShop').onclick=()=>setView('shop'); $('tabOpen').onclick=()=>setView('open');
 $('nextBtn').onclick=nextLevel;
